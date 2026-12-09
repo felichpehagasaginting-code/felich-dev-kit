@@ -33,7 +33,7 @@ def copy_file(a: Path, b: Path, dst: Path, overwrite: bool = False) -> None:
     shutil.copy2(a, b)
 
 
-def setup_hook(dst: Path) -> bool:
+def setup_hook(src: Path, dst: Path) -> bool:
     def git(*a: str):
         return subprocess.run(["git", "-C", str(dst), *a], capture_output=True, text=True)
 
@@ -47,8 +47,13 @@ def setup_hook(dst: Path) -> bool:
     if current_hooks or (dst / ".git/hooks/pre-commit").exists():
         print("Sudah ada git hook. Gabungkan scripts/check.py secara manual.")
         return False
-    if not (dst / ".githooks/pre-commit").exists():
+    dst_hook = dst / ".githooks" / "pre-commit"
+    src_hook = src / ".githooks" / "pre-commit"
+    if not dst_hook.exists():
         print("File .githooks/pre-commit belum ada di target.")
+        return False
+    if dst_hook.read_bytes() != src_hook.read_bytes():
+        print("DIBLOKIR: .githooks/pre-commit berbeda dari versi kit; tidak diaktifkan otomatis demi keamanan.")
         return False
     git("config", "core.hooksPath", ".githooks")
     git("add", "--chmod=+x", ".githooks/pre-commit")
@@ -77,7 +82,7 @@ def main() -> None:
     src, dst = Path(__file__).resolve().parent, args.target.resolve()
 
     if args.hook:
-        setup_hook(dst)
+        setup_hook(src, dst)
         return
 
     for f in src.rglob("*"):
@@ -88,7 +93,7 @@ def main() -> None:
             if rel.parts[:2] == (".agents", "skills"):
                 copy_file(f, dst / ".claude" / Path(*rel.parts[1:]), dst, overwrite=overwrite)
 
-    setup_hook(dst)
+    setup_hook(src, dst)
     print("Selesai.")
 
 

@@ -83,6 +83,36 @@ def _run_installer(args: list[str]) -> subprocess.CompletedProcess:
     )
 
 
+def wait_for_git_unlock(target_dir: Path, timeout: float = 10.0) -> None:
+    """Wait briefly if a git operation (e.g. clone) currently holds a lock."""
+    git_dir = target_dir / ".git"
+    if not git_dir.is_dir():
+        return
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if not (git_dir / "index.lock").exists() and not (git_dir / "HEAD.lock").exists():
+            return
+        time.sleep(0.25)
+
+
+def is_cloned_repo(target_dir: Path) -> bool:
+    """Detect repos created via git clone (have a configured remote) so we don't touch third-party clones."""
+    if not (target_dir / ".git").exists():
+        return False
+    kwargs = {}
+    if sys.platform == "win32":
+        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+    res = subprocess.run(
+        ["git", "-C", str(target_dir), "remote"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        **kwargs,
+    )
+    return res.returncode == 0 and bool(res.stdout.strip())
+
+
 def install_kit(target_dir: Path, logger: logging.Logger) -> bool:
     result = _run_installer([str(target_dir)])
     output = (result.stdout + "\n" + result.stderr).strip()
@@ -138,6 +168,10 @@ def main() -> None:
                 continue
 
             seen.add(name)
+            wait_for_git_unlock(target)
+            if is_cloned_repo(target):
+                logger.info("Skipped cloned repo %s (has git remote)", target)
+                continue
             hook_active = install_kit(target, logger)
             if not hook_active:
                 pending_hooks.add(name)

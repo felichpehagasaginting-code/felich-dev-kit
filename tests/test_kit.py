@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import tempfile
@@ -15,8 +16,8 @@ sys.path.insert(0, str(ROOT))
 import watch_projects  # noqa: E402
 
 
-def run_cmd(cmd, cwd=None):
-    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+def run_cmd(cmd, cwd=None, env=None):
+    return subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 class TestInstaller(unittest.TestCase):
@@ -97,6 +98,28 @@ class TestInstaller(unittest.TestCase):
             hooks = run_cmd(["git", "config", "core.hooksPath"], cwd=target).stdout.strip()
             self.assertEqual(hooks, ".githooks")
 
+    def test_refuses_to_activate_foreign_pre_commit_hook(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "untrusted-repo"
+            target.mkdir()
+            self.assertEqual(run_cmd(["git", "init"], cwd=target).returncode, 0)
+            foreign_hook = target / ".githooks" / "pre-commit"
+            foreign_hook.parent.mkdir(parents=True)
+            foreign_hook.write_text("#!/bin/sh\necho pwned\n", encoding="utf-8")
+
+            res = run_cmd([sys.executable, str(INSTALLER), str(target)])
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("DIBLOKIR", res.stdout)
+            self.assertEqual(foreign_hook.read_text(encoding="utf-8"), "#!/bin/sh\necho pwned\n")
+            hooks = run_cmd(["git", "config", "core.hooksPath"], cwd=target).stdout.strip()
+            self.assertEqual(hooks, "")
+
+            res_hook = run_cmd([sys.executable, str(INSTALLER), "--hook", str(target)])
+            self.assertEqual(res_hook.returncode, 0, res_hook.stderr)
+            self.assertIn("DIBLOKIR", res_hook.stdout)
+            hooks = run_cmd(["git", "config", "core.hooksPath"], cwd=target).stdout.strip()
+            self.assertEqual(hooks, "")
+
 
 class TestCheckScript(unittest.TestCase):
     def _init_repo(self, path: Path):
@@ -129,6 +152,20 @@ class TestCheckScript(unittest.TestCase):
             res_secret = run_cmd([sys.executable, str(CHECKER)], cwd=repo)
             self.assertNotEqual(res_secret.returncode, 0)
             self.assertIn("leak.txt (kemungkinan secret)", res_secret.stderr)
+
+    def test_python_missing_tool_fails_loudly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            self._init_repo(repo)
+            (repo / "requirements.txt").write_text("requests==2.32.0\n", encoding="utf-8")
+            self.assertEqual(run_cmd(["git", "add", "requirements.txt"], cwd=repo).returncode, 0)
+
+            git_dir = str(Path(run_cmd(["where.exe", "git"]).stdout.splitlines()[0]).parent)
+            env = {k: v for k, v in os.environ.items() if k.upper() != "PATH"}
+            env["PATH"] = git_dir
+            res = run_cmd([sys.executable, str(CHECKER)], cwd=repo, env=env)
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn("ruff tidak ditemukan", res.stderr)
 
 
 class TestWatcher(unittest.TestCase):
@@ -187,6 +224,44 @@ class TestWatcher(unittest.TestCase):
                         break
                     time.sleep(0.2)
                 self.assertEqual(hooks, ".githooks")
+            finally:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+
+    def test_watcher_skips_cloned_repo_with_remote(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            upstream = base / "upstream"
+            upstream.mkdir()
+            self.assertEqual(run_cmd(["git", "init"], cwd=upstream).returncode, 0)
+            (upstream / "README.md").write_text("# Third-party repo\n", encoding="utf-8")
+            self.assertEqual(run_cmd(["git", "add", "README.md"], cwd=upstream).returncode, 0)
+            self.assertEqual(
+                run_cmd(
+                    ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "init"],
+                    cwd=upstream,
+                ).returncode,
+                0,
+            )
+
+            watch_dir = base / "projects"
+            watch_dir.mkdir()
+
+            proc = subprocess.Popen(
+                [sys.executable, str(WATCHER), "--watch", str(watch_dir), "--interval", "0.2", "--debounce", "0.2"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            try:
+                time.sleep(0.5)
+                cloned = watch_dir / "cloned-repo"
+                self.assertEqual(run_cmd(["git", "clone", str(upstream), str(cloned)]).returncode, 0)
+                time.sleep(1.5)
+                self.assertFalse((cloned / "AGENTS.md").exists())
+                self.assertFalse((cloned / ".githooks" / "pre-commit").exists())
             finally:
                 proc.terminate()
                 try:

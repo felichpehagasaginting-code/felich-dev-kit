@@ -49,9 +49,9 @@ if Path("go.mod").exists():
         run_step([go, "build", "./..."], "go build")
 
 if Path("pyproject.toml").exists() or Path("requirements.txt").exists():
-    if ruff := shutil.which("ruff"):
-        run_step([ruff, "check", "."], "ruff check")
-    if pytest := shutil.which("pytest"):
-        run_step([pytest], "pytest", ok_codes=(0, 5))
+    ruff = shutil.which("ruff") or sys.exit("GAGAL: ruff tidak ditemukan (install: pip install ruff)")
+    run_step([ruff, "check", "."], "ruff check")
+    pytest = shutil.which("pytest") or sys.exit("GAGAL: pytest tidak ditemukan (install: pip install pytest)")
+    run_step([pytest], "pytest", ok_codes=(0, 5))
 
 print("Cek lolos.")
