@@ -25,7 +25,7 @@ If unsure, pick the larger size.
 
 ## 4. Load the matching skill (`.agents/skills/`)
 - New idea, spec or feature planning: `kit-product`
-- Any UI or layout: `kit-ui`
+- Any UI, UX or layout: `kit-ui`
 - Any user-facing text, README, caption: `kit-copy`
 - Any code change: `kit-code`
 - Input, auth, database, API, files, secrets: `kit-security`
