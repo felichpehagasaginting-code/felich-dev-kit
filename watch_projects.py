@@ -83,13 +83,14 @@ def _run_installer(args: list[str]) -> subprocess.CompletedProcess:
     )
 
 
-def install_kit(target_dir: Path, logger: logging.Logger) -> None:
+def install_kit(target_dir: Path, logger: logging.Logger) -> bool:
     result = _run_installer([str(target_dir)])
     output = (result.stdout + "\n" + result.stderr).strip()
     if result.returncode == 0:
         logger.info("Installed felich-kit into %s | %s", target_dir, output.replace("\n", " ; "))
-    else:
-        logger.error("Failed installing into %s (code %d) | %s", target_dir, result.returncode, output)
+        return "Pre-commit aktif." in output or "Pre-commit sudah aktif." in output
+    logger.error("Failed installing into %s (code %d) | %s", target_dir, result.returncode, output)
+    return False
 
 
 def activate_hook(target_dir: Path, logger: logging.Logger) -> None:
@@ -137,8 +138,8 @@ def main() -> None:
                 continue
 
             seen.add(name)
-            install_kit(target, logger)
-            if not (target / ".git").exists():
+            hook_active = install_kit(target, logger)
+            if not hook_active:
                 pending_hooks.add(name)
 
         # Auto-activate .githooks once git init is run in a newly installed project.
