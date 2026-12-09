@@ -22,9 +22,10 @@ IGNORED_NAMES = {BASE_DIR.name, "node_modules", "__pycache__", "venv", ".venv"}
 def setup_logger() -> logging.Logger:
     logger = logging.getLogger("felich_watcher")
     logger.setLevel(logging.INFO)
-    handler = RotatingFileHandler(LOG_FILE, maxBytes=512 * 1024, backupCount=1, encoding="utf-8")
-    handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s"))
-    logger.addHandler(handler)
+    if not logger.handlers:
+        handler = RotatingFileHandler(LOG_FILE, maxBytes=512 * 1024, backupCount=1, encoding="utf-8")
+        handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s"))
+        logger.addHandler(handler)
     return logger
 
 
@@ -59,24 +60,31 @@ def scan_dirs(watch_dir: Path) -> set[str]:
         return set()
 
 
-def install_kit(target_dir: Path, logger: logging.Logger) -> None:
-    kwargs = {}
-    if sys.platform == "win32":
-        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+def _python_exe() -> str:
     python_exe = sys.executable
     if sys.platform == "win32" and python_exe.lower().endswith("pythonw.exe"):
         candidate = Path(python_exe).with_name("python.exe")
         if candidate.exists():
-            python_exe = str(candidate)
+            return str(candidate)
+    return python_exe
 
-    result = subprocess.run(
-        [python_exe, str(KIT_INSTALLER), str(target_dir)],
+
+def _run_installer(args: list[str]) -> subprocess.CompletedProcess:
+    kwargs = {}
+    if sys.platform == "win32":
+        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+    return subprocess.run(
+        [_python_exe(), str(KIT_INSTALLER), *args],
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
         **kwargs,
     )
+
+
+def install_kit(target_dir: Path, logger: logging.Logger) -> None:
+    result = _run_installer([str(target_dir)])
     output = (result.stdout + "\n" + result.stderr).strip()
     if result.returncode == 0:
         logger.info("Installed felich-kit into %s | %s", target_dir, output.replace("\n", " ; "))
@@ -84,10 +92,20 @@ def install_kit(target_dir: Path, logger: logging.Logger) -> None:
         logger.error("Failed installing into %s (code %d) | %s", target_dir, result.returncode, output)
 
 
+def activate_hook(target_dir: Path, logger: logging.Logger) -> None:
+    result = _run_installer(["--hook", str(target_dir)])
+    output = (result.stdout + "\n" + result.stderr).strip()
+    if result.returncode == 0:
+        logger.info("Activated git hook in %s | %s", target_dir, output.replace("\n", " ; "))
+    else:
+        logger.error("Failed activating git hook in %s (code %d) | %s", target_dir, result.returncode, output)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Watch a projects folder and auto-install felich-kit.")
     parser.add_argument("--watch", type=Path, default=DEFAULT_WATCH_DIR, help="Directory to watch")
     parser.add_argument("--interval", type=float, default=2.0, help="Polling interval in seconds")
+    parser.add_argument("--debounce", type=float, default=2.0, help="Debounce delay in seconds for new folders")
     parser.add_argument("--once", action="store_true", help="Run one check cycle after delay (for testing)")
     args = parser.parse_args()
 
@@ -97,9 +115,10 @@ def main() -> None:
     if not KIT_INSTALLER.is_file():
         sys.exit(f"Installer not found: {KIT_INSTALLER}")
 
-    _mutex = None if args.once else acquire_single_instance_mutex()
+    _mutex = None if (args.once or watch_dir != DEFAULT_WATCH_DIR.resolve()) else acquire_single_instance_mutex()
     logger = setup_logger()
     seen = scan_dirs(watch_dir)
+    pending_hooks: set[str] = set()
     logger.info("Watcher started on %s (%d existing folders ignored)", watch_dir, len(seen))
 
     while True:
@@ -112,13 +131,25 @@ def main() -> None:
                 continue
 
             target = watch_dir / name
-            # Debounce briefly so Explorer renames or mkdir finishes cleanly.
-            time.sleep(2.0)
+            if args.debounce > 0:
+                time.sleep(args.debounce)
             if not target.is_dir():
                 continue
 
             seen.add(name)
             install_kit(target, logger)
+            if not (target / ".git").exists():
+                pending_hooks.add(name)
+
+        # Auto-activate .githooks once git init is run in a newly installed project.
+        for name in list(pending_hooks):
+            target = watch_dir / name
+            if not target.is_dir():
+                pending_hooks.discard(name)
+                continue
+            if (target / ".git").is_dir() and (target / ".githooks" / "pre-commit").is_file():
+                activate_hook(target, logger)
+                pending_hooks.discard(name)
 
         # Forget deleted folders so recreating the same name later still triggers install.
         seen.intersection_update(current)

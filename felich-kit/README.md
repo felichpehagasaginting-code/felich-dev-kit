@@ -4,6 +4,15 @@
     python install.py /path/ke/project
 File yang sudah ada tidak ditimpa. Kalau project sudah punya AGENTS.md atau CLAUDE.md, gabungkan manual.
 
+Perbarui skill, template, check.py, hook & CI di project lama tanpa menimpa PROJECT.md / HANDOFF.md / AGENTS.md:
+    python install.py --update /path/ke/project
+
+Aktifkan pre-commit hook setelah `git init`:
+    python install.py --hook /path/ke/project
+
+## Tes dev kit
+    python -m unittest discover -s tests -v
+
 ## Pakai
 1. Buka project di T3 Code, pilih provider.
 2. Tes: "Skill apa saja yang kamu baca untuk bikin halaman login?"
