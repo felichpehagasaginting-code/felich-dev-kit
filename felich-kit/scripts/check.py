@@ -1,0 +1,31 @@
+"""Secret scan + project checks. --all scans every tracked file (CI)."""
+import json, re, shutil, subprocess, sys
+from pathlib import Path
+
+def git(*a):
+    return subprocess.run(["git", *a], capture_output=True, check=True).stdout
+
+every = "--all" in sys.argv
+cmd = ["ls-files", "-z"] if every else ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"]
+files = [f for f in git(*cmd).decode().split("\0") if f]
+secret = re.compile(r"AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_\-]{35}|sk-[A-Za-z0-9_\-]{20,}|gh[pousr]_[A-Za-z0-9]{36}|-----BEGIN [A-Z ]*PRIVATE KEY-----")
+bad = []
+for f in files:
+    name = Path(f).name
+    if name == ".env" or (name.startswith(".env.") and name != ".env.example"):
+        bad.append(f + " (file env)")
+        continue
+    text = git("show", ":" + f).decode("utf-8", "ignore")
+    if secret.search(text):
+        bad.append(f + " (kemungkinan secret)")
+if bad:
+    sys.exit("DIBLOKIR:\n" + "\n".join(bad))
+
+if Path("package.json").exists():
+    scripts = json.loads(Path("package.json").read_text(encoding="utf-8")).get("scripts", {})
+    pm = "pnpm" if Path("pnpm-lock.yaml").exists() else "bun" if Path("bun.lock").exists() or Path("bun.lockb").exists() else "npm"
+    exe = shutil.which(pm) or sys.exit(pm + " tidak ditemukan")
+    for s in ["lint", "typecheck", "test"] + (["build"] if every else []):
+        if s in scripts and subprocess.run([exe, "run", s]).returncode:
+            sys.exit("GAGAL: " + s)
+print("Cek lolos.")
