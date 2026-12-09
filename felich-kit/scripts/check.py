@@ -1,9 +1,13 @@
-"""Secret scan + project checks. --all scans every tracked file (CI)."""
+"""Secret scan + project checks (Node, Rust, Go, Python). --all scans every tracked file (CI)."""
 import json, re, shutil, subprocess, sys
 from pathlib import Path
 
 def git(*a):
     return subprocess.run(["git", *a], capture_output=True, check=True).stdout
+
+def run_step(cmd, label, ok_codes=(0,)):
+    if subprocess.run(cmd).returncode not in ok_codes:
+        sys.exit("GAGAL: " + label)
 
 every = "--all" in sys.argv
 cmd = ["ls-files", "-z"] if every else ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"]
@@ -26,6 +30,28 @@ if Path("package.json").exists():
     pm = "pnpm" if Path("pnpm-lock.yaml").exists() else "bun" if Path("bun.lock").exists() or Path("bun.lockb").exists() else "npm"
     exe = shutil.which(pm) or sys.exit(pm + " tidak ditemukan")
     for s in ["lint", "typecheck", "test"] + (["build"] if every else []):
-        if s in scripts and subprocess.run([exe, "run", s]).returncode:
-            sys.exit("GAGAL: " + s)
+        if s in scripts:
+            run_step([exe, "run", s], s)
+
+if Path("Cargo.toml").exists():
+    cargo = shutil.which("cargo") or sys.exit("cargo tidak ditemukan")
+    run_step([cargo, "fmt", "--all", "--", "--check"], "cargo fmt")
+    run_step([cargo, "clippy", "--all-targets", "--", "-D", "warnings"], "cargo clippy")
+    run_step([cargo, "test"], "cargo test")
+    if every:
+        run_step([cargo, "build"], "cargo build")
+
+if Path("go.mod").exists():
+    go = shutil.which("go") or sys.exit("go tidak ditemukan")
+    run_step([go, "vet", "./..."], "go vet")
+    run_step([go, "test", "./..."], "go test")
+    if every:
+        run_step([go, "build", "./..."], "go build")
+
+if Path("pyproject.toml").exists() or Path("requirements.txt").exists():
+    if ruff := shutil.which("ruff"):
+        run_step([ruff, "check", "."], "ruff check")
+    if pytest := shutil.which("pytest"):
+        run_step([pytest], "pytest", ok_codes=(0, 5))
+
 print("Cek lolos.")

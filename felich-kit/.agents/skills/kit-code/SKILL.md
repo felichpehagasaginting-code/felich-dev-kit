@@ -12,3 +12,9 @@ description: Clean, maintainable, non-slop code. Use for every code change, bug 
 - Never delete or weaken a test to make it pass.
 - Small commits, Conventional Commits.
 - Watch for N+1 queries, unbounded lists, oversized client bundles.
+
+## Rust
+- Avoid `.unwrap()` and `.expect()` in production paths; propagate errors with `Result` and `?`.
+- Keep `cargo fmt` and `cargo clippy --all-targets -- -D warnings` clean.
+- Prefer borrowing (`&T`, `&str`, `&[T]`) over unnecessary `.clone()`; document every `unsafe` block with a `// SAFETY:` comment.
+- Commit `Cargo.lock` for binaries/apps; audit new crates before shipping.
