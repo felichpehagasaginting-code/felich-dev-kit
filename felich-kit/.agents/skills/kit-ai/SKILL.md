@@ -5,6 +5,7 @@ description: LLM, agent and computer vision features, pilot to production readin
 
 ## Before choosing a model
 Problem, user, success metric, latency target, budget. If plain code solves it, use plain code.
+For routing, ranking, extraction, or classification where code owns the workflow, prefer fast typed judgments/schemas (escalate to global `typesafe-ai` if applicable) over free-form text generation.
 
 ## Build
 - Keep the model behind one interface so it can be swapped.

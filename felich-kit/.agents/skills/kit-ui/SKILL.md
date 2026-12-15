@@ -37,3 +37,5 @@ Apply all 10 when designing flows, screens and interactions:
 8. Aesthetic & minimalist design: remove clutter; every element must serve the screen's main job.
 9. Error recovery: explain what went wrong in plain language and give a direct way to fix it.
 10. Help & documentation: place brief hints, inline examples or empty-state guidance right where needed.
+
+When upgrading an existing UI or auditing accessibility/UX, escalate to global `redesign-existing-projects` or `web-design-guidelines`.
