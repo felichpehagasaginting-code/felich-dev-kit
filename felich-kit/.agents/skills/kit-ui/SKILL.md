@@ -5,6 +5,7 @@ description: Anti-slop UI, UX (Nielsen's 10 Usability Heuristics), visual design
 
 ## Before code
 State: audience, the page's one job, 4-6 color tokens, 1-2 typefaces, layout idea (desktop and mobile), one signature element. If it would fit any random product, redo it. An existing design system or `docs/design.md` wins.
+For novel interactions with no codebase precedent, sketch 2-3 competing layouts/flows and pick the one that puts user experience first.
 
 ## Avoid unless the brief asks
 - Purple-blue gradients, glassmorphism, glow blobs

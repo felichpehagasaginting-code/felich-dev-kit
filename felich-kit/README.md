@@ -24,7 +24,13 @@ Prompt project baru:
 Review silang: setelah satu model selesai, minta model lain: "Review diff ini pakai kit-ship dan kit-security. Cari yang salah."
 
 ## Rawat
-AI mengulang kesalahan? Tambah satu baris aturan di skill terkait. Jangan biarkan AGENTS.md membengkak.
+AI mengulang kesalahan? Tambah satu baris aturan di skill terkait (atau kunci di tipe/lint). Jangan biarkan AGENTS.md membengkak.
+
+## Integrasi `pstack` (Global Skills)
+Prinsip inti `pstack` sudah tertanam di `AGENTS.md` dan skill `kit-*`. Untuk situasi khusus, panggil skill global via slash command:
+- `/architect`, `/how`, `/why`, `/reframe` — desain tipe/arsitektur dan pahami konteks sebelum ubah kode besar
+- `/interrogate`, `/blast-radius`, `/tdd`, `/create-verification-skill` — review adversarial, cek dampak di luar diff, atau verifikasi E2E
+- `/recall`, `/reflect`, `/correct`, `/benchmark-checklist` — pulihkan konteks sesi, catat pelajaran, atau validasi angka performa
 
 ## Pengaman
 - Isi PROJECT.md dulu (atau minta AI mengisinya).

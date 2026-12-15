@@ -18,10 +18,11 @@ If unsure, pick the larger size.
 - Deploying or pushing to production
 
 ## 3. Loop
-1. Understand: read related code before writing. Never invent APIs; check installed versions and docs.
-2. Build in small vertical slices that run.
-3. Check: run lint, typecheck, tests, build. For UI, look at it at 375px and 1440px.
-4. Improve: fix the root cause. After 2 failed attempts, stop and explain what you know.
+1. Understand: read related code and name the core data/type shapes before writing. Never invent APIs; check installed versions and docs.
+2. Build in small verifiable vertical slices. Don't ask confirmation for reversible steps.
+3. Check: run lint, typecheck, tests, build and verify against the real artifact. For UI, check 375px and 1440px.
+4. Improve: fix the root cause. After 2 failed attempts on the same premise, stop, state and test the premise directly.
+5. Guard context: read targeted slices instead of dumping huge files; delegate bulk exploration when needed.
 
 ## 4. Load the matching skill (`.agents/skills/`)
 - New idea, spec or feature planning: `kit-product`
@@ -36,6 +37,11 @@ If unsure, pick the larger size.
 - Schema, queries, endpoints: `kit-data`
 - Release, performance, SEO: `kit-deploy`
 - Before saying "done" on M or L: `kit-ship`
+
+Optional global `pstack` escalation (when needed, invoke from global skills):
+- Deep architecture/types before L implementation: `architect`, `how`, `why`, `reframe`
+- Stress-test design, diff impact, or TDD: `interrogate`, `blast-radius`, `tdd`, `create-verification-skill`
+- Context recovery, perf numbers, parallel exploration, or encoding repeat mistakes: `recall`, `benchmark-checklist`, `swarm`, `arena`, `correct`, `reflect`
 
 ## 5. Report format
 What changed, how it was verified (commands and results), what was NOT verified, next step.

@@ -5,7 +5,8 @@ description: Product thinking before code. Use for new ideas, specs, feature pla
 
 ## Clarify
 - Name the ambiguity and resolve it: user, problem, success metric, constraints.
-- Offer 2-3 options with trade-offs, then recommend one.
+- Experience first: choose user delight and fewer polished flows over implementation convenience.
+- Offer 2-3 options with trade-offs, then recommend one. When a feature has no precedent or reshapes core architecture, explore 2-3 competing designs from first principles instead of patching onto old assumptions.
 
 ## Does it need an agent?
 Look for: frequent repetitive work, much time spent syncing context, established standards to follow, budget or support, and a team that can still explain what it shipped and why.

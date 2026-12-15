@@ -120,6 +120,19 @@ class TestInstaller(unittest.TestCase):
             hooks = run_cmd(["git", "config", "core.hooksPath"], cwd=target).stdout.strip()
             self.assertEqual(hooks, "")
 
+    def test_agents_md_stays_concise_and_skills_mirror_to_claude(self):
+        agents_lines = (KIT_DIR / "AGENTS.md").read_text(encoding="utf-8").splitlines()
+        self.assertLessEqual(len(agents_lines), 80, "AGENTS.md should stay concise to avoid context bloat")
+
+        agent_skills = sorted(p.name for p in (KIT_DIR / ".agents" / "skills").iterdir() if p.is_dir())
+        self.assertGreaterEqual(len(agent_skills), 12)
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "mirror-check"
+            target.mkdir()
+            self.assertEqual(run_cmd([sys.executable, str(INSTALLER), str(target)]).returncode, 0)
+            claude_skills = sorted(p.name for p in (target / ".claude" / "skills").iterdir() if p.is_dir())
+            self.assertEqual(agent_skills, claude_skills)
+
 
 class TestCheckScript(unittest.TestCase):
     def _init_repo(self, path: Path):
